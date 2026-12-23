@@ -1,0 +1,38 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: unzip
+        run: |
+          Z=$(ls *.zip | head -1)
+          unzip -q -o "$Z" -d work
+          D=$(dirname $(find work -name settings.gradle.kts | head -1))
+          echo "D=$D" >> $GITHUB_ENV
+      - name: model
+        run: |
+          cd "$D"
+          mkdir -p app/src/main/assets
+          curl -L -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          unzip -q m.zip
+          mv vosk-model-small-ru-0.22 app/src/main/assets/model-ru
+          uuidgen > app/src/main/assets/model-ru/uuid
+      - name: build
+        run: |
+          cd "$D"
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-apk
+          path: ${{ env.D }}/app/build/outputs/apk/debug/app-debug.apk
